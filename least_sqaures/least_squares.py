@@ -16,18 +16,18 @@ class DistributedLeastSquares:
         self.sigma = sigma
         self.zeta = zeta
 
+        # Generate synthetic data
         self.generate_functions()
 
+        # Find optimal solution for generated data
         self.x_star = self.argmin_f()
 
     def generate_functions(self):
         # sample matrices (data points/features)
-        # self.A = np.random.randn(self.num_nodes, self.dim, self.dim) / np.sqrt(self.dim)
         self.A = np.random.randn(self.num_nodes, self.dim, self.dim)
 
         # sample optimal solution (of global objective)
-        self.x_star = np.random.randn(self.dim) / np.sqrt(self.dim)
-        # x_sharp = np.random.randn(self.dim) / np.sqrt(self.dim)
+        x_sharp = np.random.randn(self.dim) / np.sqrt(self.dim)
 
         # Introduce heterogeneity via perturbation of x_star -> x_star - N(0,zeta^2/d).  shape = (num_nodes, dim)
         delta = self.zeta * np.random.randn(self.num_nodes, self.dim) / np.sqrt(self.dim)
@@ -35,10 +35,7 @@ class DistributedLeastSquares:
         # Now, compute b for all nodes in one go.
         # Here, np.einsum('ijk,ik->ij', A, x_star_minus_delta) computes, for each node i:
         #    b[i] = A[i] dot (x_star - delta[i])
-        self.b = np.einsum('ijk,ik->ij', self.A, self.x_star - delta)
-
-        # self.A.shape = (num_nodes, dim, dim)
-        # self.b.shape = (num_nodes, dim)
+        self.b = np.einsum('ijk,ik->ij', self.A, x_sharp - delta)
 
     def argmin_f(self):
 
@@ -74,7 +71,5 @@ class DistributedLeastSquares:
         :param X: query point, X.shape=(dim, num_nodes)
         :return: average squared distance from x_star
         '''
-
         nodes_dist = [np.linalg.norm(x_node - self.x_star) ** 2 for x_node in X.T]
         return np.mean(nodes_dist)
-        # return np.mean(np.sum((X - self.x_star[:, None])**2, axis=0))

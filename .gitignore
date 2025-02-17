@@ -1,6 +1,7 @@
 
 **/outputs/
-
+**/data/
+/logistic/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
