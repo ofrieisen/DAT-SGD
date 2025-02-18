@@ -1,10 +1,12 @@
 from .mnist import MNIST
+from .fashion_mnist import FashionMNIST
 from .cifar10 import CIFAR10
 
 ########################################################################################################################
 
 DATASET_REGISTRY = {
     'mnist': MNIST,
+    'fashion_mnist': FashionMNIST,
     'cifar10': CIFAR10
 }
 

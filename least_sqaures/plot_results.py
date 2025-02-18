@@ -367,11 +367,11 @@ if __name__ == '__main__':
     results_loaded = load_results(runs)
     print('Done!')
 
-    # Evaluate learning rate ablation
-    # plot_lr_ablation(results_loaded)
+    # Evaluate learning rate ablation - TODO: adjust
+    plot_lr_ablation(results_loaded)
 
     # Produce one figure per topology, comparing results across different num_nodes.
-    plot_by_topology(results_loaded)
+    # plot_by_topology(results_loaded)
 
     # Produce one figure per fixed num_nodes, comparing results across different topologies.
-    plot_by_num_nodes(results_loaded)
+    # plot_by_num_nodes(results_loaded)

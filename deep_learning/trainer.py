@@ -5,18 +5,18 @@ import torch
 ########################################################################################################################
 
 class DecentralizedTrainer:
-    def __init__(self, workers, gossip_mixer, test_loader, criterion):
+    def __init__(self, model, workers, gossip_mixer, test_loader, criterion, device):
+        self.consensus_model = model    # this model will be used for evaluation
         self.workers = workers
         self.gossip_mixer = gossip_mixer
         self.test_loader = test_loader
         self.criterion = criterion
+        self.device = device
 
     def train(self, num_epochs, eval_interval):
-        # TODO: DEBUG THIS FUNCTION
-
         print(f"Training over {num_epochs} epochs...")
         # Outer progress bar for epochs.
-        epoch_pbar = tqdm(range(num_epochs), desc="Epochs", unit="epoch", dynamic_ncols=True)
+        epoch_pbar = tqdm(range(num_epochs), desc="Epochs", unit="epoch", dynamic_ncols=True, position=0)
         for epoch in epoch_pbar:
             epoch_loss = 0.0
             epoch_correct_samples = 0
@@ -28,7 +28,12 @@ class DecentralizedTrainer:
             batch_pbar = tqdm(total=total_batches,
                               desc=f"Epoch {epoch + 1}",
                               dynamic_ncols=True,
-                              leave=True)
+                              position=1,
+                              leave=False)
+
+            # Set all workers to train mode
+            for worker in self.workers:
+                worker.model.train()
 
             for batch_idx, batches in enumerate(zip(*[worker.dataloader for worker in self.workers])):
                 batch_loss = 0.0
@@ -61,6 +66,7 @@ class DecentralizedTrainer:
                 # Perform gossip: mix model parameters across workers.
                 self.gossip_mixer.gossip_update(self.workers)
 
+            batch_pbar.close()
             # End of epoch: average metrics over all batches.
             avg_loss = epoch_loss / total_batches
             avg_acc = epoch_correct_samples / epoch_total_samples
@@ -80,30 +86,14 @@ class DecentralizedTrainer:
                     "Train Acc": f"{avg_acc:.4f}"
                 })
 
-        # print(f'Training over {num_epochs} epochs...')
-        # for epoch in range(num_epochs):
-        #     epoch_loss = 0.
-        #
-        #     # Use zip to iterate through one batch per worker simultaneously.
-        #     for batches in zip(*[worker.dataloader for worker in self.workers]):
-        #         # Each worker updates its model based on its local batch.
-        #         for worker, (inputs, targets) in zip(self.workers, batches):
-        #             loss, acc = worker.update(inputs, targets)
-        #             # TODO: log train loss and acc
-        #
-        #         # Perform gossip: mix model parameters across workers.
-        #         self.gossip_mixer.gossip_update(self.workers)
-        #
-        #     # Evaluate every 'eval_interval' epochs.
-        #     if (epoch + 1) % eval_interval == 0:
-        #         self.evaluate(epoch + 1)
-
     def evaluate(self, epoch):
         """
         Evaluate the model on the test set. Here, for simplicity, we evaluate the first worker's model.
         """
-        model = self.workers[0].model       # TODO: we use an averaged model for evaluation?
-        model.eval()
+
+        self.update_consensus_model()
+        self.consensus_model.eval()
+
         total_loss = 0.0
         total_correct = 0
         total_samples = 0
@@ -111,7 +101,8 @@ class DecentralizedTrainer:
         # Use an appropriate loss function; here we assume a classification task.
         with torch.no_grad():
             for inputs, targets in self.test_loader:
-                outputs = model(inputs)
+                inputs, targets = inputs.to(self.device), targets.to(self.device)
+                outputs = self.consensus_model(inputs)
                 loss = self.criterion(outputs, targets)
                 total_loss += loss.item() * inputs.size(0)
                 preds = outputs.argmax(dim=1)
@@ -121,5 +112,21 @@ class DecentralizedTrainer:
         accuracy = total_correct / total_samples
 
         return avg_loss, accuracy
+
+    def update_consensus_model(self):
+        """
+        Update the consensus (average) model by averaging worker models.
+        For each parameter, the consensus model’s parameter is set to the average
+        of the corresponding parameters from all worker models.
+        """
+        n_workers = len(self.workers)
+        # Iterate over the parameters of the consensus model and corresponding parameters from each worker
+        for consensus_param, workers_param in zip(
+                self.consensus_model.parameters(),
+                zip(*(worker.model.parameters() for worker in self.workers))
+        ):
+            # worker_params is a tuple containing the corresponding parameter from each worker
+            avg_param = sum(worker_param.data for worker_param in workers_param) / n_workers
+            consensus_param.data.copy_(avg_param)
 
 ########################################################################################################################

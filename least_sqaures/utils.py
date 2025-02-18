@@ -47,7 +47,7 @@ def create_mixing_matrix(topology, n_nodes, **kwargs):
         assert prob >= 2 / (n_nodes - 1), "Need higher probability to create a connected E-R graph!"
 
         G = None
-        while G is None or networkx.is_connected(G) is False:   # sample until get fully connected graph
+        while G is None or not networkx.is_connected(G):   # sample until get fully connected graph
             G = networkx.erdos_renyi_graph(n_nodes, prob)
 
         # Get adjacency matrix

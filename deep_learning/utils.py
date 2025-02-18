@@ -78,7 +78,6 @@ def split_dataset(dataset, num_splits, seed, dirichlet_alpha=None):
         # Initialize ordered proportions and calculate the threshold
         ordered_proportions = np.zeros_like(proportions)
         proportions_threshold = num_classes / num_splits
-        samples_per_split = total_samples // num_splits
 
         # Assign proportions ensuring subset balance
         for c in range(num_classes):

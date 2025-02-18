@@ -11,12 +11,11 @@ class GossipMixer:
         self.num_workers = num_workers
         self.device = device
 
-        self.mixing_matrix = get_mixing_matrix(topology, num_workers)
+        self.mixing_matrix = get_mixing_matrix(topology, num_workers).to(device)
 
     def gossip_update(self, workers):
 
         workers_state = [w.get_comm_state() for w in workers]
-        n = len(workers_state)
         # Assume all state dicts have the same keys.
         keys = list(workers_state[0].keys())
         mixed = {}  # To hold a list of new flattened tensors per key.
@@ -27,7 +26,7 @@ class GossipMixer:
             # Multiply: new_X has shape (num_workers, num_params)
             new_X = torch.matmul(X.t(), self.mixing_matrix).t()
             # Detach and clone each worker's new state for this key.
-            mixed[key] = [new_X[i].detach().clone() for i in range(n)]
+            mixed[key] = new_X
 
         # Reassemble updated states as a list of dictionaries.
         for i, worker in enumerate(workers):

@@ -17,7 +17,7 @@ class AnytimeSGD(Optimizer):
             momentum (float): Momentum factor.
             weight_decay (float): L2 regularization coefficient.
         """
-        defaults = dict(lr=lr, gamma=gamma, momentum=momentum, weights_decay=weight_decay)
+        defaults = dict(lr=lr, gamma=gamma, momentum=momentum, weight_decay=weight_decay)
         super(AnytimeSGD, self).__init__(params, defaults)
 
     def step(self, closure=None):
@@ -27,7 +27,6 @@ class AnytimeSGD(Optimizer):
         In this step, we update the underlying weights (w) with the gradients,
         and then update the queries (θ) as an exponential moving average (EMA) of the new w.
         """
-        # TODO: ensure correctness and add weight_decay logic
         loss = None
         if closure is not None:
             loss = closure()
@@ -36,12 +35,18 @@ class AnytimeSGD(Optimizer):
             lr = group['lr']
             gamma = group['gamma']
             momentum = group['momentum']
+            weight_decay = group['weight_decay']
 
             for p in group['params']:
                 if p.grad is None:
                     continue
 
+                # Get the gradient
                 grad = p.grad.data
+
+                # Apply weight decay (L2 penalty) if specified.
+                if weight_decay != 0:
+                    grad.add_(p.data, alpha=weight_decay)
 
                 # Initialize optimizer state for this parameter if needed.
                 state = self.state[p]
@@ -51,8 +56,6 @@ class AnytimeSGD(Optimizer):
                     # Optionally, if momentum is used, initialize the momentum buffer.
                     if momentum > 0:
                         state['momentum_buffer'] = torch.zeros_like(p.data)
-
-                w = state['w']
 
                 # If momentum is used, update the momentum buffer.
                 if momentum > 0:
@@ -64,6 +67,7 @@ class AnytimeSGD(Optimizer):
                     effective_grad = grad
 
                 # Update the underlying weights (w) using the gradient.
+                w = state['w']
                 w.add_(effective_grad, alpha=-lr)
 
                 # Update the query parameters (x) with an exponential moving average (EMA)

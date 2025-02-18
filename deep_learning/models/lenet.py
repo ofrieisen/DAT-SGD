@@ -9,7 +9,7 @@ class LeNet(nn.Module):
         super(LeNet, self).__init__()
         self.conv1 = nn.Conv2d(num_channels, 6, 5)
         self.conv2 = nn.Conv2d(6, 16, 5)
-        self.fc1   = nn.Linear(16*4*4, 120)     # For 28x28 input (MNIST)
+        self.fc1   = nn.Linear(16*5*5, 120)     # Assuming 32x32 input size (rescaled MNIST)
         self.fc2   = nn.Linear(120, 84)
         self.fc3   = nn.Linear(84, num_classes)
 
