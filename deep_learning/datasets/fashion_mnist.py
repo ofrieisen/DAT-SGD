@@ -13,14 +13,15 @@ class FashionMNIST(Dataset):
 
         transform_train = transforms.Compose([
             torchvision.transforms.Resize((32, 32)),    # For LeNet architecture
+            # transforms.RandomCrop(32, padding=4),
             transforms.ToTensor(),
-            transforms.Normalize((0.2860,), (0.3530,))
+            transforms.Normalize((0.2856,), (0.3385,))
         ])
 
         transform_test = transforms.Compose([
             torchvision.transforms.Resize((32, 32)),
             transforms.ToTensor(),
-            transforms.Normalize((0.1307,), (0.3081,))
+            transforms.Normalize((0.2856,), (0.3385,))
         ])
 
         self.trainset = torchvision.datasets.FashionMNIST(

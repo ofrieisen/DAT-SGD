@@ -14,13 +14,15 @@ class MNIST(Dataset):
         transform_train = transforms.Compose([
             torchvision.transforms.Resize((32, 32)),    # For LeNet architecture
             transforms.ToTensor(),
-            transforms.Normalize((0.1307,), (0.3081,))
+            transforms.Normalize((0.1309,), (0.2893,))      # For resized image, mean and std slightly change
+            # transforms.Normalize((0.1307,), (0.3081,))
         ])
 
         transform_test = transforms.Compose([
             torchvision.transforms.Resize((32, 32)),
             transforms.ToTensor(),
-            transforms.Normalize((0.1307,), (0.3081,))
+            transforms.Normalize((0.1309,), (0.2893,))
+            # transforms.Normalize((0.1307,), (0.3081,))
         ])
 
         self.trainset = torchvision.datasets.MNIST(

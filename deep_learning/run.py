@@ -25,24 +25,24 @@ def parse_arguments():
                         help='Model architecture.')
     parser.add_argument('--dataset', type=str, default='fashion_mnist', choices=['mnist', 'fashion_mnist', 'cifar10'],
                         help='Dataset defining the task.')
-    parser.add_argument('--num_workers', type=int, default=10,
+    parser.add_argument('--num_workers', type=int, default=25,
                         help='Number of workers (machines, nodes) used for training.')
     parser.add_argument('--topology', type=str, default='ring', choices=['ring', 'torus', 'centralized'],
                         help='Communication topology.')
 
-    parser.add_argument('--num_epochs', type=int, default=20, help='Number of epochs for training.')
+    parser.add_argument('--num_epochs', type=int, default=200, help='Number of epochs for training.')
     parser.add_argument('--optimizer', type=str, default='sgd', choices=['sgd', 'anytime-sgd'],
                         help='Optimization method.')
     parser.add_argument('--learning_rate', type=float, default=0.05, help='Learning rate for the optimizer.')
-    parser.add_argument('--batch_size', type=int, default=64, help='Batch size (per-worker) for training.')
-    parser.add_argument('--momentum', type=float, default=0., help='Momentum parameter.')
+    parser.add_argument('--batch_size', type=int, default=32, help='Batch size (per-worker) for training.')
+    parser.add_argument('--momentum', type=float, default=0.9, help='Momentum parameter.')
     parser.add_argument('--weight_decay', type=float, default=0., help='L2 regularization coefficient.')
 
     parser.add_argument('--anytime_gamma', type=float, default=0.9,
                         help="Anytime ema parameter; if using anytime-sgd optimizer")
 
     parser.add_argument('--dirichlet_alpha', type=float, default=None,
-                        help='Heterogeneity parameter for Dirichlet distribution. If None - nearly homogeneous data')
+                        help='Heterogeneity parameter for Dirichlet distribution. If None - (nearly) homogeneous data')
     parser.add_argument('--seed', type=int, default=42, help='Random seed for reproducibility.')
 
     parser.add_argument('--experiment_name', type=str,
@@ -81,11 +81,12 @@ def main():
 
     # Configure optimizer parameters
     optimizer_params = {
-        'lr': args.learning_rate,
-        'momentum': args.momentum,
-        'weight_decay': args.weight_decay,
-        # 'gamma': args.anytime_gamma,    # only relevant for anytime optimizer - TODO: modify to work with native SGD/Adam seamlessly
+        "lr": args.learning_rate,
+        "momentum": args.momentum,
+        "weight_decay": args.weight_decay,
     }
+    if args.optimizer == 'anytime-sgd':
+        optimizer_params["gamma"] = args.anytime_gamma
 
     # Initialize workers
     workers = []
@@ -107,8 +108,6 @@ def main():
 
     # Train
     trainer.train(num_epochs=args.num_epochs, eval_interval=args.eval_interval)
-
-
 
 ########################################################################################################################
 ########################################################################################################################

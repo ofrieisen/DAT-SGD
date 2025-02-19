@@ -5,7 +5,7 @@ import torch.nn.functional as F
 ########################################################################################################################
 
 class LeNet(nn.Module):
-    def __init__(self, num_classes=10, num_channels=3):
+    def __init__(self, num_classes=10, num_channels=1):
         super(LeNet, self).__init__()
         self.conv1 = nn.Conv2d(num_channels, 6, 5)
         self.conv2 = nn.Conv2d(6, 16, 5)
