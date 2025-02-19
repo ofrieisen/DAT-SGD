@@ -54,7 +54,7 @@ def parse_arguments():
     parser.add_argument('--experiment_name', type=str, default=None,
                         help='Name of the experiment for logging and identification.')
     parser.add_argument('--log_wandb', action='store_true', help='Whether to log Weights & Biases.')
-    parser.add_argument("--save_dir", type=str, default='results', help="Name of dir to store results")
+    parser.add_argument("--save_dir", type=str, default='outputs', help="Name of dir to store results")
 
     parser.add_argument('--eval_batch_size', type=int, default=128, help='Batch size for testing.')
     parser.add_argument('--eval_interval', type=int, default=5, help='Evaluation frequency (in epochs).')
