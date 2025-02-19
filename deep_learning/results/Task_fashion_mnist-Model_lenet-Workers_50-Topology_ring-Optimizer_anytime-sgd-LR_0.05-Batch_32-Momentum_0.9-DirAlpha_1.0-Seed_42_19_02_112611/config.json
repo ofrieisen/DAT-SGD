@@ -1,0 +1,21 @@
+{
+    "model": "lenet",
+    "dataset": "fashion_mnist",
+    "num_workers": 50,
+    "topology": "ring",
+    "num_epochs": 200,
+    "optimizer": "anytime-sgd",
+    "learning_rate": 0.05,
+    "batch_size": 32,
+    "momentum": 0.9,
+    "weight_decay": 0.0,
+    "anytime_gamma": 0.9,
+    "dirichlet_alpha": 1.0,
+    "seed": 42,
+    "experiment_name": null,
+    "log_wandb": true,
+    "save_dir": "results",
+    "eval_batch_size": 128,
+    "eval_interval": 1,
+    "config_folder_path": "config"
+}

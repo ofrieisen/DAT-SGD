@@ -5,19 +5,25 @@ import torch
 ########################################################################################################################
 
 class DecentralizedTrainer:
-    def __init__(self, model, workers, gossip_mixer, test_loader, criterion, device):
+    def __init__(self, model, workers, gossip_mixer, test_loader, criterion, logger, device):
         self.consensus_model = model    # this model will be used for evaluation
         self.workers = workers
         self.gossip_mixer = gossip_mixer
         self.test_loader = test_loader
         self.criterion = criterion
+        self.logger = logger
         self.device = device
 
     def train(self, num_epochs, eval_interval):
         print(f"Training over {num_epochs} epochs...")
+
+        # Evaluate initial model
+        test_loss, test_acc = self.evaluate()
+        self.logger.log_to_wandb(**{"Epoch": 0, "Test Loss": test_loss, "Test Accuracy": 100 * test_acc})
+
         # Outer progress bar for epochs.
-        epoch_pbar = tqdm(range(num_epochs), desc="Epochs", unit="epoch", dynamic_ncols=True, position=0)
-        for epoch in epoch_pbar:
+        # epoch_pbar = tqdm(range(num_epochs), desc="Epochs", unit="epoch", dynamic_ncols=True, position=0)
+        for epoch in range(num_epochs):
             epoch_loss = 0.0
             epoch_correct_samples = 0
             epoch_total_samples = 0
@@ -40,7 +46,7 @@ class DecentralizedTrainer:
                 batch_correct_samples = 0
                 batch_total_samples = 0
 
-                # Each worker updates its model based on its local batch. TODO: perhaps this step be parallelizable
+                # Each worker updates its model based on its local batch.
                 for worker, (inputs, targets) in zip(self.workers, batches):
                     loss, correct_samples = worker.update(inputs, targets)
                     batch_loss += loss
@@ -68,29 +74,22 @@ class DecentralizedTrainer:
 
             batch_pbar.close()
             # End of epoch: average metrics over all batches.
-            avg_loss = epoch_loss / total_batches
-            avg_acc = epoch_correct_samples / epoch_total_samples
+            train_loss = epoch_loss / total_batches
+            train_acc = epoch_correct_samples / epoch_total_samples
 
-            # If it's time to evaluate, do so and update the epoch progress bar.
+            epoch_stats = {'train_loss': train_loss, 'train_acc': 100 * train_acc}
+            # If it's time to evaluate, do so and update the logger.
             if (epoch + 1) % eval_interval == 0:
-                eval_loss, eval_acc = self.evaluate(epoch + 1)
-                epoch_pbar.set_postfix({
-                    "Train Loss": f"{avg_loss:.4f}",
-                    "Train Acc": f"{avg_acc:.4f}",
-                    "Eval Loss": f"{eval_loss:.4f}",
-                    "Eval Acc": f"{eval_acc:.4f}"
-                })
-            else:
-                epoch_pbar.set_postfix({
-                    "Train Loss": f"{avg_loss:.4f}",
-                    "Train Acc": f"{avg_acc:.4f}"
-                })
+                test_loss, test_acc = self.evaluate()
+                epoch_stats.update({'test_loss': test_loss, 'test_acc': 100 * test_acc})
 
-    def evaluate(self, epoch):
-        """
-        Evaluate the model on the test set. Here, for simplicity, we evaluate the first worker's model.
-        """
+            self.logger.update(epoch+1, **epoch_stats)
 
+
+    def evaluate(self):
+        """
+            Evaluate the consensus model on the test set.
+        """
         self.update_consensus_model()
         self.consensus_model.eval()
 

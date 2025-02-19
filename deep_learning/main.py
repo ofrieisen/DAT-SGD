@@ -1,5 +1,9 @@
 
+import os
 import argparse
+import time, datetime
+import json
+import torch
 from torch.utils.data import DataLoader
 from models import get_model
 from datasets import get_dataset
@@ -7,6 +11,8 @@ from optimizers import get_optimizer
 from worker import Worker
 from gossip_mixer import GossipMixer
 from trainer import DecentralizedTrainer
+from logger import Logger
+
 
 from utils import set_seed, get_device, split_dataset, plot_class_distribution
 
@@ -21,17 +27,17 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description="Decentralized Training Experiment.")
 
     # Argument definitions
-    parser.add_argument('--model', type=str, default='lenet', choices=['lenet', 'simple_conv', 'resnet20'],
-                        help='Model architecture.')
     parser.add_argument('--dataset', type=str, default='fashion_mnist', choices=['mnist', 'fashion_mnist', 'cifar10'],
                         help='Dataset defining the task.')
-    parser.add_argument('--num_workers', type=int, default=25,
+    parser.add_argument('--model', type=str, default='lenet', choices=['lenet', 'simple_conv', 'resnet20'],
+                        help='Model architecture.')
+    parser.add_argument('--num_workers', type=int, default=50,
                         help='Number of workers (machines, nodes) used for training.')
     parser.add_argument('--topology', type=str, default='ring', choices=['ring', 'torus', 'centralized'],
                         help='Communication topology.')
 
     parser.add_argument('--num_epochs', type=int, default=200, help='Number of epochs for training.')
-    parser.add_argument('--optimizer', type=str, default='sgd', choices=['sgd', 'anytime-sgd'],
+    parser.add_argument('--optimizer', type=str, default='anytime-sgd', choices=['sgd', 'anytime-sgd'],
                         help='Optimization method.')
     parser.add_argument('--learning_rate', type=float, default=0.05, help='Learning rate for the optimizer.')
     parser.add_argument('--batch_size', type=int, default=32, help='Batch size (per-worker) for training.')
@@ -45,16 +51,16 @@ def parse_arguments():
                         help='Heterogeneity parameter for Dirichlet distribution. If None - (nearly) homogeneous data')
     parser.add_argument('--seed', type=int, default=42, help='Random seed for reproducibility.')
 
-    parser.add_argument('--experiment_name', type=str,
+    parser.add_argument('--experiment_name', type=str, default=None,
                         help='Name of the experiment for logging and identification.')
+    parser.add_argument('--log_wandb', action='store_true', help='Whether to log Weights & Biases.')
+    parser.add_argument("--save_dir", type=str, default='results', help="Name of dir to store results")
 
-    parser.add_argument('--eval_batch_size', type=int, default=128,
-                        help='Batch size for testing.')
-    parser.add_argument('--eval_interval', type=int, default=1,
-                        help='Frequency (in epochs) of evaluating performance of test data.')
+    parser.add_argument('--eval_batch_size', type=int, default=128, help='Batch size for testing.')
+    parser.add_argument('--eval_interval', type=int, default=5, help='Evaluation frequency (in epochs).')
 
-    # parser.add_argument('--config_folder_path', type=str, default='./config',
-    #                     help='Path to the configuration folder.')
+    parser.add_argument('--config_folder_path', type=str, default='config',
+                        help='Path to the configuration folder (e.g., wandb config).')
 
     return parser.parse_args()
 
@@ -97,17 +103,41 @@ def main():
         train_dataloader = DataLoader(train_subsets[i], batch_size=args.batch_size, shuffle=True)
         worker = Worker(model, train_dataloader, dataset.criterion, optimizer, device)
         workers.append(worker)
-    print('Done!')
 
     # Initialize mixer (i.e., decentralized communication strategy)
     gossip_mixer = GossipMixer(args.topology, args.num_workers, device)
 
+    # Initialize logger
+    logger = Logger(args)
+
     # Initialize trainer
     consensus_model = get_model(args.model, num_channels=dataset.num_channels, num_classes=dataset.num_classes).to(device)  # used for evaluation
-    trainer = DecentralizedTrainer(consensus_model, workers, gossip_mixer, test_dataloader, dataset.criterion, device)
+    trainer = DecentralizedTrainer(consensus_model, workers, gossip_mixer, test_dataloader, dataset.criterion, logger, device)
+
+    # Create dir to store results
+    if args.save_dir:
+        full_results_dir = os.path.join(
+            os.path.dirname(os.path.realpath(__file__)), args.save_dir,
+            "{}_{}".format(logger.run_name, datetime.datetime.now().strftime('%d_%m_%H%M%S'))
+        )
+        if not os.path.exists(full_results_dir):
+            os.makedirs(full_results_dir)
+
+        # Dump to config file
+        with open(os.path.join(full_results_dir, "config.json"), 'w') as config_file:
+            json.dump(vars(args), config_file, indent=4)
 
     # Train
+    start_time = time.time()
     trainer.train(num_epochs=args.num_epochs, eval_interval=args.eval_interval)
+    elapsed_time = str(datetime.timedelta(seconds=time.time() - start_time))
+
+    # Print end of training message
+    logger.print_final(elapsed_time)
+
+    # Save results
+    if args.save_dir:
+        torch.save(logger.get_results(), os.path.join(full_results_dir, 'train_stats.pt'))
 
 ########################################################################################################################
 ########################################################################################################################
