@@ -3,11 +3,11 @@
 DATASET="fashion_mnist"
 MODEL="lenet"
 
-N_WORKERS=(50 25 10)
+N_WORKERS=(100 50 25 10)
 N_EPOCHS=200
 TOPOLOGIES=("ring")
 OPTIMIZERS=("sgd" "anytime-sgd")
-LEARNING_RATES=(0.1 0.01 0.001)
+LEARNING_RATES=(0.5 0.1 0.05 0.01)
 BATCH_SIZE=32
 MOMENTUM=0.9
 DIRICHLET_ALPHAS=(10 0.1)
@@ -27,18 +27,18 @@ while true; do
 done
 
 
-# Outer loop: iterate over each dirichlet_alpha value
-for dir_alpha in "${DIRICHLET_ALPHAS[@]}"; do
-  # Then iterate over each topology
-  for topology in "${TOPOLOGIES[@]}"; do
-    # Next, loop over the number of workers
-    for n_worker in "${N_WORKERS[@]}"; do
-      # Next, iterate over the optimizers
-      for optimizer in "${OPTIMIZERS[@]}"; do
-        # Then, loop over the learning rates
-        for lr in "${LEARNING_RATES[@]}"; do
-          # Finally, perform multiple trials with different seeds
-          for trial in $(seq 1 $N_TRIALS); do
+# Outer loop: perform multiple trials with different seeds
+for trial in $(seq 1 $N_TRIALS); do
+  for dir_alpha in "${DIRICHLET_ALPHAS[@]}"; do
+    # Then iterate over each topology
+    for topology in "${TOPOLOGIES[@]}"; do
+      # Next, loop over the number of workers
+      for n_worker in "${N_WORKERS[@]}"; do
+        # Next, iterate over the optimizers
+        for optimizer in "${OPTIMIZERS[@]}"; do
+          # Then, loop over the learning rates
+          for lr in "${LEARNING_RATES[@]}"; do
+
             # Calculate a new seed (or use SEED+trial if you prefer that format)
             current_seed=$((SEED + trial))
 
