@@ -46,20 +46,23 @@ def get_device():
 
 ########################################################################################################################
 
-def split_dataset(dataset, num_splits, seed, dirichlet_alpha=None):
+def split_dirichlet(dataset, num_splits, seed, alpha=None):
     """
-    Splits a dataset into `num_splits` subsets, ensuring class distribution is preserved using stratified k-fold splitting.
+    Splits a dataset into `num_splits` subsets, ensuring class distribution is preserved using stratified k-fold splitting (when alpha = None).
     Optionally, controls data heterogeneity via a Dirichlet distribution and provides an option to visualize class distribution.
 
     Args:
         dataset (torch.utils.data.Dataset): The input dataset to be split.
         num_splits (int): The number of subsets to generate.
         seed (int): Seed value for reproducibility of random operations.
-        dirichlet_alpha (float, optional): Parameter controlling heterogeneity when using a Dirichlet distribution. Defaults to None.
+        alpha (float, optional): Parameter controlling heterogeneity when using a Dirichlet distribution. Defaults to None.
 
     Returns:
         subsets (list[torch.utils.data.Subset]): List of dataset subsets.
     """
+
+    # TODO: go over this code - should change to balanced population across splits?
+
     set_seed(seed)
 
     # Convert dataset targets to a NumPy array
@@ -67,13 +70,13 @@ def split_dataset(dataset, num_splits, seed, dirichlet_alpha=None):
     num_classes = len(np.unique(targets))
     total_samples = len(dataset)
 
-    if dirichlet_alpha is not None:
+    if alpha is not None:
         # Create class-wise indices for Dirichlet-based splitting
         indices_per_class = {c: np.where(targets == c)[0] for c in range(num_classes)}
         subset_indices = [[] for _ in range(num_splits)]
 
         # Generate Dirichlet proportions for each class
-        proportions = np.random.dirichlet([dirichlet_alpha] * num_splits, num_classes)
+        proportions = np.random.dirichlet([alpha] * num_splits, num_classes)
 
         # Initialize ordered proportions and calculate the threshold
         ordered_proportions = np.zeros_like(proportions)
@@ -156,3 +159,11 @@ def plot_class_distribution(subsets, num_classes, palette=None):
     plt.show()
 
 ########################################################################################################################
+
+if __name__ == '__main__':
+
+    from datasets import get_dataset
+
+    dataset = get_dataset("fashion_mnist")
+    train_subsets = split_dirichlet(dataset.trainset, 25, 42, alpha=0.1)
+    plot_class_distribution(train_subsets, num_classes=10)

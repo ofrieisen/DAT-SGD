@@ -8,13 +8,14 @@ from torch.utils.data import DataLoader
 from models import get_model
 from datasets import get_dataset
 from optimizers import get_optimizer
+from topologies import get_topology
 from worker import Worker
 from gossip_mixer import GossipMixer
 from trainer import DecentralizedTrainer
 from logger import Logger
 
 
-from utils import set_seed, get_device, split_dataset, plot_class_distribution
+from utils import set_seed, get_device, split_dirichlet, plot_class_distribution
 
 ########################################################################################################################
 
@@ -31,9 +32,9 @@ def parse_arguments():
                         help='Dataset defining the task.')
     parser.add_argument('--model', type=str, default='lenet', choices=['lenet', 'simple_conv', 'resnet20'],
                         help='Model architecture.')
-    parser.add_argument('--num_workers', type=int, default=50,
+    parser.add_argument('--num_workers', type=int, default=25,
                         help='Number of workers (machines, nodes) used for training.')
-    parser.add_argument('--topology', type=str, default='ring', choices=['ring', 'torus', 'centralized'],
+    parser.add_argument('--topology', type=str, default='ring', choices=['ring', 'torus', 'centralized', 'er', 'one-peer-exp'],
                         help='Communication topology.')
 
     parser.add_argument('--num_epochs', type=int, default=200, help='Number of epochs for training.')
@@ -77,11 +78,11 @@ def main():
     # Load dataset
     dataset = get_dataset(args.dataset)
     test_dataloader = DataLoader(dataset.testset, batch_size=args.eval_batch_size, shuffle=False)
-    # Split dataset across workers
-    train_subsets = split_dataset(dataset=dataset.trainset,
-                                  num_splits=args.num_workers,
-                                  seed=args.seed,
-                                  dirichlet_alpha=args.dirichlet_alpha)
+    # Split dataset across workers.
+    train_subsets = split_dirichlet(dataset=dataset.trainset,
+                                    num_splits=args.num_workers,
+                                    seed=args.seed,
+                                    alpha=args.dirichlet_alpha)
     if PLOT_CLASS_DISTRIBUTION:
         plot_class_distribution(train_subsets, dataset.num_classes)
 
@@ -104,8 +105,9 @@ def main():
         worker = Worker(model, train_dataloader, dataset.criterion, optimizer, device)
         workers.append(worker)
 
-    # Initialize mixer (i.e., decentralized communication strategy)
-    gossip_mixer = GossipMixer(args.topology, args.num_workers, device)
+    # Initialize mixer (i.e., decentralized communication topology)
+    topology = get_topology(args.topology, n_nodes=args.num_workers)
+    gossip_mixer = GossipMixer(topology, device)
 
     # Initialize logger
     logger = Logger(args)

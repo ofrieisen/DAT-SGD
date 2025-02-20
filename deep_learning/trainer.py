@@ -28,7 +28,7 @@ class DecentralizedTrainer:
             epoch_correct_samples = 0
             epoch_total_samples = 0
 
-            # Determine the total number of batches per epoch (assuming uniformity).
+            # Determine the total number of batches per epoch (assuming uniformity). TODO: for dirichlet, not uniform...
             total_batches = min(len(worker.dataloader) for worker in self.workers)
             # Inner progress bar for batches (in-place updating).
             batch_pbar = tqdm(total=total_batches,

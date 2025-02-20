@@ -1,6 +1,6 @@
 
 import torch.nn as nn
-import torchvision
+import torchvision.datasets as datasets
 import torchvision.transforms as transforms
 
 from .base import Dataset
@@ -12,23 +12,23 @@ class MNIST(Dataset):
         super().__init__()
 
         transform_train = transforms.Compose([
-            torchvision.transforms.Resize((32, 32)),    # For LeNet architecture
+            transforms.Resize((32, 32)),    # For LeNet architecture
             transforms.ToTensor(),
             transforms.Normalize((0.1309,), (0.2893,))      # For resized image, mean and std slightly change
             # transforms.Normalize((0.1307,), (0.3081,))
         ])
 
         transform_test = transforms.Compose([
-            torchvision.transforms.Resize((32, 32)),
+            transforms.Resize((32, 32)),
             transforms.ToTensor(),
             transforms.Normalize((0.1309,), (0.2893,))
             # transforms.Normalize((0.1307,), (0.3081,))
         ])
 
-        self.trainset = torchvision.datasets.MNIST(
+        self.trainset = datasets.MNIST(
             root='./data', train=True, download=True, transform=transform_train)
 
-        self.testset = torchvision.datasets.MNIST(
+        self.testset = datasets.MNIST(
             root='./data', train=False, download=True, transform=transform_test)
 
         self.num_classes = 10
