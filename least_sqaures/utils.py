@@ -1,6 +1,6 @@
 
 import numpy as np
-import networkx
+import networkx as nx
 
 ########################################################################################################################
 
@@ -29,9 +29,9 @@ def create_mixing_matrix(topology, n_nodes, **kwargs):
             if r == 1:
                 raise ValueError("n_cores cannot be factored into a torus with both dimensions > 1")
             c = n_nodes // r
-        G = networkx.generators.lattice.grid_2d_graph(r, c, periodic=True)
+        G = nx.generators.lattice.grid_2d_graph(r, c, periodic=True)
         # Get adjacency matrix
-        A = networkx.adjacency_matrix(G).toarray().astype(np.float64)
+        A = nx.adjacency_matrix(G).toarray().astype(np.float64)
         # Get mixing matrix with Metropolis-Hastings weights
         P = metropolis_hastings_weights(A)
         return P
@@ -44,14 +44,19 @@ def create_mixing_matrix(topology, n_nodes, **kwargs):
     elif topology == 'er':  # Erdos-Renyi graph
 
         prob = kwargs.get('er_prob', 0.5)   # get probability of er model
+        # Use a dedicated RNG for reproducible sampling
+        er_seed = kwargs.get('er_seed', 42)
+        rng = np.random.RandomState(seed=er_seed)
+
         assert prob >= 2 / (n_nodes - 1), "Need higher probability to create a connected E-R graph!"
 
         G = None
-        while G is None or not networkx.is_connected(G):   # sample until get fully connected graph
-            G = networkx.erdos_renyi_graph(n_nodes, prob)
+        while G is None or not nx.is_connected(G):   # sample until get fully connected graph
+            new_seed = int(rng.randint(0, 2**31 - 1))
+            G = nx.erdos_renyi_graph(n_nodes, prob, seed=new_seed)
 
         # Get adjacency matrix
-        A = networkx.adjacency_matrix(G).toarray().astype(np.float64)
+        A = nx.adjacency_matrix(G).toarray().astype(np.float64)
         # Get mixing matrix with Metropolis-Hastings weights
         P = metropolis_hastings_weights(A)
         return P
