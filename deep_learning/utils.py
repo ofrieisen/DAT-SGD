@@ -61,9 +61,7 @@ def split_dirichlet(dataset, num_splits, seed, alpha=None):
         subsets (list[torch.utils.data.Subset]): List of dataset subsets.
     """
 
-    # TODO: go over this code - should change to balanced population across splits?
-
-    set_seed(seed)
+    rng = np.random.RandomState(seed=seed)
 
     # Convert dataset targets to a NumPy array
     targets = np.array(dataset.targets)
@@ -76,7 +74,7 @@ def split_dirichlet(dataset, num_splits, seed, alpha=None):
         subset_indices = [[] for _ in range(num_splits)]
 
         # Generate Dirichlet proportions for each class
-        proportions = np.random.dirichlet([alpha] * num_splits, num_classes)
+        proportions = rng.dirichlet([alpha] * num_splits, num_classes)
 
         # Initialize ordered proportions and calculate the threshold
         ordered_proportions = np.zeros_like(proportions)
@@ -101,7 +99,7 @@ def split_dirichlet(dataset, num_splits, seed, alpha=None):
         classes_amounts = ordered_proportions * total_samples // num_classes
 
         for c, indices in indices_per_class.items():
-            random_indices = np.random.permutation(indices)
+            random_indices = rng.permutation(indices)
             current_idx = 0
             split_sizes = classes_amounts[c].astype(int)
 
@@ -116,6 +114,121 @@ def split_dirichlet(dataset, num_splits, seed, alpha=None):
         subsets = [Subset(dataset, indices) for _, indices in skf.split(np.zeros(len(targets)), targets)]
 
     return subsets
+
+########################################################################################################################
+
+def split_by_classes(dataset, num_workers, classes_per_worker, seed):
+    """
+    Splits a dataset into `num_workers` subsets. Each worker split contains samples from classes_per_split classes only.
+    Nearly balanced splits (in terms of sample size).
+    If classes_per_split = num_classes (e.g., 10), statistically homogeneous distribution.
+
+    Args:
+        dataset (torch.utils.data.Dataset): The input dataset to be split.
+        num_workers (int): The number of subsets to generate.
+        classes_per_worker (int): Number of classes per worker.
+        seed (int): Seed value for reproducibility of random operations.
+
+    Returns:
+        subsets (list[torch.utils.data.Subset]): List of dataset subsets.
+    """
+
+    # Convert dataset targets to a NumPy array
+    targets = np.array(dataset.targets)
+    num_classes = len(np.unique(targets))
+
+    rng = np.random.RandomState(seed=seed)
+    # get worker-classes assignmnets
+    worker_class_assignments, _ = get_balanced_class_assignments(num_workers, num_classes, classes_per_worker, rng)
+
+    # Map each class to its sample indices.
+    indices_per_class = {c: np.where(targets == c)[0] for c in range(num_classes)}
+
+    # Shuffle the indices for each class.
+    for c in range(num_classes):
+        rng.shuffle(indices_per_class[c])
+
+    # Build indices for each worker.
+    worker_indices = {worker: [] for worker in worker_class_assignments.keys()}
+    for c in range(num_classes):
+        # Determine which workers are assigned class c.
+        assigned_workers = [w for w, classes in worker_class_assignments.items() if c in classes]
+        if not assigned_workers:
+            continue  # Skip if no worker is assigned this class.
+
+        class_indices = indices_per_class[c]
+        # Split the indices nearly equally among the workers that have class c.
+        split_indices = np.array_split(class_indices, len(assigned_workers))
+        for w, idx_split in zip(assigned_workers, split_indices):
+            worker_indices[w].extend(idx_split.tolist())
+
+    # Sort indices for each worker (not necessary, for easy debugging)
+    for w in worker_indices:
+        worker_indices[w] = sorted(worker_indices[w])
+
+    # Create torch Subset objects.
+    subsets = [Subset(dataset, worker_indices[w]) for w in sorted(worker_indices.keys())]
+    return subsets
+
+########################################################################################################################
+
+def get_balanced_class_assignments(num_workers, num_classes, classes_per_worker, rng):
+    """
+    Greedy assignment of classes to workers with randomness.
+
+    Each worker is assigned exactly k classes.
+    The algorithm balances the overall usage of each class while randomizing tie-breaks.
+
+    Args:
+        num_workers (int): Number of workers.
+        num_classes (int): Total number of classes.
+        classes_per_worker (int): Number of classes per worker.
+        rng (np.random.RandomState instance): RNG for reproducing randomness.
+
+    Returns:
+        assignments (dict): Mapping from worker index to a list of assigned class indices.
+        class_counts (list): List of counts for each class (used internally).
+    """
+
+    assignments = {worker: [] for worker in range(num_workers)}
+    class_counts = [0] * num_classes
+    # Target frequency per class.
+    target_class_freq = (num_workers * classes_per_worker) // num_classes
+
+    for worker in range(num_workers):
+        chosen = []
+        # Group classes by their current count.
+        count_to_classes = {}
+        for j in range(num_classes):
+            count_to_classes.setdefault(class_counts[j], []).append(j)
+
+        # Build a sorted list of classes, shuffling within each group.
+        sorted_classes = []
+        for count in sorted(count_to_classes.keys()):
+            group = count_to_classes[count]
+            rng.shuffle(group)
+            sorted_classes.extend(group)
+
+        # First, try to select classes with count below target.
+        for j in sorted_classes:
+            if class_counts[j] < target_class_freq:
+                chosen.append(j)
+                if len(chosen) == classes_per_worker:
+                    break
+
+        # If fewer than k are available, fill with remaining smallest-count classes.
+        if len(chosen) < classes_per_worker:
+            for j in sorted_classes:
+                if j not in chosen:
+                    chosen.append(j)
+                    if len(chosen) == classes_per_worker:
+                        break
+
+        assignments[worker] = chosen
+        for j in chosen:
+            class_counts[j] += 1
+
+    return assignments, class_counts
 
 ########################################################################################################################
 
@@ -165,5 +278,6 @@ if __name__ == '__main__':
     from datasets import get_dataset
 
     dataset = get_dataset("fashion_mnist")
-    train_subsets = split_dirichlet(dataset.trainset, 25, 42, alpha=0.1)
+    # train_subsets = split_dirichlet(dataset.trainset, 25, 42, alpha=0.1)
+    train_subsets = split_by_classes(dataset.trainset, 25, 2, seed=42)
     plot_class_distribution(train_subsets, num_classes=10)

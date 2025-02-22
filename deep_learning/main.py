@@ -15,7 +15,7 @@ from trainer import DecentralizedTrainer
 from logger import Logger
 
 
-from utils import set_seed, get_device, split_dirichlet, plot_class_distribution
+from utils import set_seed, get_device, split_dirichlet, split_by_classes, plot_class_distribution
 
 ########################################################################################################################
 
@@ -43,13 +43,16 @@ def parse_arguments():
     parser.add_argument('--learning_rate', type=float, default=0.05, help='Learning rate for the optimizer.')
     parser.add_argument('--batch_size', type=int, default=32, help='Batch size (per-worker) for training.')
     parser.add_argument('--momentum', type=float, default=0.9, help='Momentum parameter.')
-    parser.add_argument('--weight_decay', type=float, default=0., help='L2 regularization coefficient.')
+    parser.add_argument('--weight_decay', type=float, default=0.0005, help='L2 regularization coefficient.')
 
     parser.add_argument('--anytime_gamma', type=float, default=0.9,
                         help="Anytime ema parameter; if using anytime-sgd optimizer")
 
-    parser.add_argument('--dirichlet_alpha', type=float, default=None,
-                        help='Heterogeneity parameter for Dirichlet distribution. If None - (nearly) homogeneous data')
+    # parser.add_argument('--dirichlet_alpha', type=float, default=None,
+    #                     help='Heterogeneity parameter for Dirichlet distribution. If None - (nearly) homogeneous data')
+    parser.add_argument('--classes_per_worker', type=int, default=None,
+                        help='Number of classes each workers observe; should be <= num_classes (typically 10).'
+                             'For classes_per_worker=num_classes(=10), statistically homogenous distribution.')
     parser.add_argument('--seed', type=int, default=42, help='Random seed for reproducibility.')
 
     parser.add_argument('--experiment_name', type=str, default=None,
@@ -79,10 +82,14 @@ def main():
     dataset = get_dataset(args.dataset)
     test_dataloader = DataLoader(dataset.testset, batch_size=args.eval_batch_size, shuffle=False)
     # Split dataset across workers.
-    train_subsets = split_dirichlet(dataset=dataset.trainset,
-                                    num_splits=args.num_workers,
-                                    seed=args.seed,
-                                    alpha=args.dirichlet_alpha)
+    # train_subsets = split_dirichlet(dataset=dataset.trainset,
+    #                                 num_splits=args.num_workers,
+    #                                 seed=args.seed,
+    #                                 alpha=args.dirichlet_alpha)
+    train_subsets = split_by_classes(dataset=dataset.trainset,
+                                     num_workers=args.num_workers,
+                                     classes_per_worker=args.classes_per_worker,
+                                     seed=args.seed)
     if PLOT_CLASS_DISTRIBUTION:
         plot_class_distribution(train_subsets, dataset.num_classes)
 
@@ -102,7 +109,14 @@ def main():
         model = get_model(args.model, num_channels=dataset.num_channels, num_classes=dataset.num_classes).to(device)
         optimizer = get_optimizer(args.optimizer, params=model.parameters(), **optimizer_params)
         train_dataloader = DataLoader(train_subsets[i], batch_size=args.batch_size, shuffle=True)
-        worker = Worker(model, train_dataloader, dataset.criterion, optimizer, device)
+
+        scheduler = None
+        if args.model not in ['simple_conv', 'lenet']:      # LR scheduler for resnet, vgg, ...
+            scheduler = torch.optim.lr_scheduler.MultiStepLR(
+                optimizer, milestones=[int(args.num_epochs / 2), int(args.num_epochs * 3 / 4)], gamma=0.1
+            )
+
+        worker = Worker(model, train_dataloader, dataset.criterion, optimizer, scheduler, device)
         workers.append(worker)
 
     # Initialize mixer (i.e., decentralized communication topology)

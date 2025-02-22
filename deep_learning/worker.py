@@ -5,11 +5,12 @@ from optimizers import AnytimeSGD
 ########################################################################################################################
 
 class Worker:
-    def __init__(self, model, dataloader, criterion, optimizer, device):
+    def __init__(self, model, dataloader, criterion, optimizer, scheduler=None, device='cpu'):
         self.model = model.to(device)       # nn.Module
         self.dataloader = dataloader
         self.criterion = criterion
         self.optimizer = optimizer
+        self.scheduler = scheduler
         self.device = device
 
         self.is_anytime = isinstance(self.optimizer, AnytimeSGD)    # if anytime, need to communicate twice
@@ -31,6 +32,10 @@ class Worker:
         correct_samples = predicted.eq(targets).sum().item()
 
         return loss.item(), correct_samples
+
+    def scheduler_step(self):
+        if self.scheduler is not None:
+            self.scheduler.step()
 
     def get_comm_state(self):
         state = {"params": []}

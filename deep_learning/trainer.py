@@ -28,7 +28,7 @@ class DecentralizedTrainer:
             epoch_correct_samples = 0
             epoch_total_samples = 0
 
-            # Determine the total number of batches per epoch (assuming uniformity). TODO: for dirichlet, not uniform...
+            # Determine the total number of batches per epoch (assuming uniformity).
             total_batches = min(len(worker.dataloader) for worker in self.workers)
             # Inner progress bar for batches (in-place updating).
             batch_pbar = tqdm(total=total_batches,
@@ -85,6 +85,9 @@ class DecentralizedTrainer:
 
             self.logger.update(epoch+1, **epoch_stats)
 
+        # Update learning rate (optionally, if scheduler exist on workers)
+        for worker in self.workers:
+            worker.scheduler_step()
 
     def evaluate(self):
         """
