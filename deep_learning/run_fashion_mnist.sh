@@ -3,7 +3,7 @@
 DATASET="fashion_mnist"
 MODEL="lenet"
 
-N_WORKERS=(10 25 50)
+N_WORKERS=(25 10)
 N_EPOCHS=200
 TOPOLOGIES=("ring" "one-peer-exp")
 OPTIMIZERS=("sgd" "anytime-sgd")

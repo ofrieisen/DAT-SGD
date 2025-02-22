@@ -113,6 +113,8 @@ class Logger:
         ]
         if hasattr(args, 'dirichlet_alpha'):
             name_parts.append(f"DirAlpha_{args.dirichlet_alpha}")
+        if hasattr(args, 'classes_per_worker'):
+            name_parts.append(f"kPerWorker_{args.classes_per_worker}")
         name_parts.append(f"Seed_{args.seed}")
         return "-".join(name_parts)
 
@@ -129,6 +131,8 @@ class Logger:
         }
         if hasattr(args, 'anytime_gamma') and args.optimizer == 'anytime-sgd':
             config["anytime_gamma"] = args.anytime_gamma
+        if hasattr(args, 'classes_per_worker'):
+            config["classes_per_worker"] = args.classes_per_worker
         return config
 
     def log_to_wandb(self, **kwargs):
