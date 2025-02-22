@@ -1,6 +1,7 @@
 from .simple_conv import SimpleConv
 from .lenet import LeNet
 from .resnet import *
+from .vgg import *
 
 ########################################################################################################################
 
@@ -8,6 +9,7 @@ MODEL_REGISTRY = {
     'simple_conv': SimpleConv,
     'lenet': LeNet,
     'resnet20': resnet20,
+    'vgg11': vgg11,
 }
 
 ########################################################################################################################
