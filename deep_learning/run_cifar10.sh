@@ -49,7 +49,8 @@ for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
             python main.py --dataset "$DATASET" --model "$MODEL" --num_epochs "$N_EPOCHS" \
                            --num_workers "$n_worker" --topology "$topology" --optimizer "$optimizer" \
                            --learning_rate "$lr" --batch_size "$BATCH_SIZE" --momentum "$MOMENTUM" \
-                           --classes_per_worker "$classes_per_worker" --seed "$current_seed" $WANDB_FLAG
+                           --classes_per_worker "$classes_per_worker" --seed "$current_seed" $WANDB_FLAG \
+                           --experiment_name Decentralized-CIFAR10-VGG11
 #                           --dirichlet_alpha "$dir_alpha" --seed "$current_seed" $WANDB_FLAG
           done
         done
