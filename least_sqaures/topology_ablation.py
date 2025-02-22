@@ -4,8 +4,9 @@ import pickle
 import json
 import time
 import datetime
-
 import os, sys
+import argparse
+
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils import create_mixing_matrix
@@ -146,33 +147,44 @@ def run_ablation(method, params, output_folder=None):
         pickle.dump(results, f)
     print(f"Results saved to {output_file_path}")
 
-
+########################################################################################################################
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description="Run distributed learning ablation experiments")
+    parser.add_argument('--method', type=str, default='DSGD', choices=['DSGD', 'DAT-SGD'], help='Method to run')
+    parser.add_argument('--seed', type=int, default=42, help='Random seed')
+    parser.add_argument('--num_iter', type=int, default=10000, help='Number of iterations')
+    parser.add_argument('--num_dim', type=int, default=10, help='Dimension of variable')
+    parser.add_argument('--num_nodes_grid', type=int, nargs='+', default=[9, 25, 100], help='List of number of nodes')
+    parser.add_argument('--eta_grid', type=float, nargs='+', default=[0.1, 0.05, 0.01, 0.005, 0.001, 0.0005, 0.0001],
+                        help='Candidate learning rates')
+    parser.add_argument('--sigma_values', type=float, nargs='+', default=[0, 1, np.sqrt(10)], help='List of sigma values')
+    parser.add_argument('--zeta_values', type=float, nargs='+', default=[0, 1, np.sqrt(10)], help='List of zeta values')
+    parser.add_argument('--topologies', type=str, nargs='+', default=['ring', 'torus', 'er', 'centralized'], help='List of topologies')
+    parser.add_argument('--num_trials', type=int, default=5, help='Number of trials per configuration')
+    parser.add_argument('--use_gt', action='store_true', help='Use gradient tracking')
+    parser.add_argument('--averaging', type=str, default='running', choices=['running', 'momentum'], help='Averaging method for anytime SGD')
+    parser.add_argument('--gamma', type=float, default=0.95, help='Momentum parameter for anytime SGD if using momentum')
+    parser.add_argument('--output_folder', type=str, default=None, help='Folder for saving outputs')
 
-    method = 'DSGD'     # or 'DAT-SGD'
-    # method = 'DAT-SGD'
+    args = parser.parse_args()
 
-    use_gt = False      # whether to use gradient tracking
-
-    # if use_gt:
-    #     method += "-GT"
-
+    # Build the parameter dictionary.
     params = {
-        "seed": 42,
-        "num_iter": 10000,
-        "num_dim": 10,  # change to dim=50 later
-        "num_nodes_grid": [9, 25, 100],
-        "eta_grid": [0.1, 0.05, 0.01, 0.005, 0.001, 0.0005, 0.0001],
-        "sigma_values": [0, 1, np.sqrt(10)],
-        "zeta_values": [0, 1, np.sqrt(10)],
-        "topologies": ['ring', 'torus', 'er', 'centralized'],
-        "num_trials": 5,
-        "use_gt": use_gt,  # or "momentum"
-        # Averaging for Anytime query
-        "averaging": "running",  # or "momentum"
-        "gamma": 0.95    # momentum parameter when averaging='momentum'
+        "seed": args.seed,
+        "num_iter": args.num_iter,
+        "num_dim": args.num_dim,
+        "num_nodes_grid": args.num_nodes_grid,
+        "eta_grid": args.eta_grid,
+        "sigma_values": args.sigma_values,
+        "zeta_values": args.zeta_values,
+        "topologies": args.topologies,
+        "num_trials": args.num_trials,
+        "use_gt": args.use_gt,
+        "averaging": args.averaging,
+        "gamma": args.gamma,
     }
 
-    run_ablation(method, params)
+    run_ablation(args.method, params, args.output_folder)
 
+########################################################################################################################
