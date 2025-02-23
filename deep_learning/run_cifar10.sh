@@ -30,13 +30,18 @@ while true; do
     esac
 done
 
-# Maximum number of concurrent jobs equals twice the number of available GPUs (2 runs per GPU).
+# Maximum number of concurrent jobs (e.g., twice the number of GPUs)
 max_jobs=$(( ${#AVAILABLE_GPUS[@]} * 2 ))
-job_count=0
-
-# Global job counter for round-robin GPU assignment
 global_job_counter=0
 
+# Function to wait until the number of running background jobs is less than max_jobs.
+function wait_for_slot {
+  while [ "$(jobs -r | wc -l)" -ge "$max_jobs" ]; do
+      sleep 5  # wait 5 seconds before checking again
+  done
+}
+
+# Iterate over all configurations
 for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
   for topology in "${TOPOLOGIES[@]}"; do
     for n_worker in "${N_WORKERS[@]}"; do
@@ -44,26 +49,24 @@ for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
         for lr in "${LEARNING_RATES[@]}"; do
           for trial in $(seq 1 $N_TRIALS); do
             # Calculate a new seed (or use SEED+trial)
-            current_seed=$((SEED + trial))
-            # Assign a GPU in a true round-robin fashion using the global counter:
+            current_seed=$(( SEED + trial ))
+            # Assign a GPU in a true round-robin fashion using a global counter:
             gpu_id_index=$(( global_job_counter % ${#AVAILABLE_GPUS[@]} ))
             gpu_id=${AVAILABLE_GPUS[$gpu_id_index]}
-            global_job_counter=$((global_job_counter + 1))
+            global_job_counter=$(( global_job_counter + 1 ))
 
-            echo "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
-            echo "Running CIFAR10 + VGG11 experiment with ${n_worker} workers, topology=${topology}, optimizer=${optimizer}, lr=${lr}, seed=${current_seed}, gpu_id=${gpu_id}, classes_per_worker=${classes_per_worker}"
-            echo "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
+            config_id="${classes_per_worker}_${topology}_${n_worker}_${optimizer}_${lr}_${current_seed}"
+            echo "Launching config: $config_id on GPU $gpu_id"
+
+            # Launch the job in the background.
             python3 main.py --dataset "$DATASET" --model "$MODEL" --num_epochs "$N_EPOCHS" \
                            --num_workers "$n_worker" --topology "$topology" --optimizer "$optimizer" \
                            --learning_rate "$lr" --batch_size "$BATCH_SIZE" --momentum "$MOMENTUM" \
                            --classes_per_worker "$classes_per_worker" --seed "$current_seed" --gpu_id "$gpu_id" $WANDB_FLAG \
                            --experiment_name Decentralized-CIFAR10-VGG11 --eval_interval $EVAL_INTERVAL &
-            job_count=$((job_count + 1))
-            # If we've launched the maximum number of concurrent jobs, wait for one to finish.
-            if [ "$job_count" -ge "$max_jobs" ]; then
-              wait -n
-              job_count=$((job_count - 1))
-            fi
+
+            # Wait if the number of concurrent background jobs reaches max_jobs.
+            wait_for_slot
           done
         done
       done
@@ -71,5 +74,6 @@ for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
   done
 done
 
-# Wait for all background jobs to finish.
+# Wait for any remaining background jobs to finish.
 wait
+echo "All jobs completed."
