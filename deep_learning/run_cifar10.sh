@@ -49,7 +49,7 @@ for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
             echo "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
             echo "Running CIFAR10 + VGG11 experiment with ${n_worker} workers, topology=${topology}, optimizer=${optimizer}, lr=${lr}, seed=${current_seed}, gpu_id=${gpu_id}, classes_per_worker=${classes_per_worker}"
             echo "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
-            python main.py --dataset "$DATASET" --model "$MODEL" --num_epochs "$N_EPOCHS" \
+            python3 main.py --dataset "$DATASET" --model "$MODEL" --num_epochs "$N_EPOCHS" \
                            --num_workers "$n_worker" --topology "$topology" --optimizer "$optimizer" \
                            --learning_rate "$lr" --batch_size "$BATCH_SIZE" --momentum "$MOMENTUM" \
                            --classes_per_worker "$classes_per_worker" --seed "$current_seed" --gpu_id "$gpu_id" $WANDB_FLAG \
