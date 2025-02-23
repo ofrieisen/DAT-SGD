@@ -5,19 +5,22 @@ MODEL="vgg11"
 
 N_WORKERS=(25)
 N_EPOCHS=500
-TOPOLOGIES=("one-peer-exp" "ring")
+TOPOLOGIES=("ring" "one-peer-exp")
 OPTIMIZERS=("sgd" "anytime-sgd")
-LEARNING_RATES=(0.1 0.05 0.01 0.005 0.001)
+LEARNING_RATES=(0.1 0.01 0.001)
 BATCH_SIZE=64
 MOMENTUM=0.9
-CLASSES_PER_WORKER=(10 6 2)
+CLASSES_PER_WORKER=(2 6 10)
 #DIRICHLET_ALPHAS=(10 0.1)
 
+EVAL_INTERVAL=20
 SEED=42
 N_TRIALS=3
 
+# Define available GPU ids (for instance, if you have 8 GPUs)
+AVAILABLE_GPUS=(0 1 2 3 4 5 6 7)
 
-# Ask user whether to log wandb MLMC usage
+# Ask user whether to log wandb
 while true; do
     read -p "Log wandb? (Y/N): " answer
     case $answer in
@@ -27,34 +30,42 @@ while true; do
     esac
 done
 
+# Maximum number of concurrent jobs equals twice the number of available GPUs (2 runs per GPU).
+max_jobs=$(( ${#AVAILABLE_GPUS[@]} * 2 ))
+job_count=0
 
-# Outer loop: Iterate over different heterogeneity setups
-#for dir_alpha in "${DIRICHLET_ALPHAS[@]}"; do
 for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
-  # Then iterate over each topology
   for topology in "${TOPOLOGIES[@]}"; do
-    # Next, loop over the number of workers
     for n_worker in "${N_WORKERS[@]}"; do
-      # Next, iterate over the optimizers
       for optimizer in "${OPTIMIZERS[@]}"; do
-        # Then, loop over the learning rates
         for lr in "${LEARNING_RATES[@]}"; do
           for trial in $(seq 1 $N_TRIALS); do
-            # Calculate a new seed (or use SEED+trial if you prefer that format)
+            # Calculate a new seed (or use SEED+trial)
             current_seed=$((SEED + trial))
+            # Assign a GPU in a round-robin fashion:
+            gpu_id_index=$(( trial % ${#AVAILABLE_GPUS[@]} ))
+            gpu_id=${AVAILABLE_GPUS[$gpu_id_index]}
 
             echo "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
-            echo "Running CIFAR10 + ResNet20 experiment with ${n_worker} workers connected via ${topology} topology, optimizer=${optimizer}, learning rate=${lr}, and seed=${current_seed}"
+            echo "Running CIFAR10 + VGG11 experiment with ${n_worker} workers, topology=${topology}, optimizer=${optimizer}, lr=${lr}, seed=${current_seed}, gpu_id=${gpu_id}, classes_per_worker=${classes_per_worker}"
             echo "--------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
             python main.py --dataset "$DATASET" --model "$MODEL" --num_epochs "$N_EPOCHS" \
                            --num_workers "$n_worker" --topology "$topology" --optimizer "$optimizer" \
                            --learning_rate "$lr" --batch_size "$BATCH_SIZE" --momentum "$MOMENTUM" \
-                           --classes_per_worker "$classes_per_worker" --seed "$current_seed" $WANDB_FLAG \
-                           --experiment_name Decentralized-CIFAR10-VGG11
-#                           --dirichlet_alpha "$dir_alpha" --seed "$current_seed" $WANDB_FLAG
+                           --classes_per_worker "$classes_per_worker" --seed "$current_seed" --gpu_id "$gpu_id" $WANDB_FLAG \
+                           --experiment_name Decentralized-CIFAR10-VGG11 --eval_interval $EVAL_INTERVAL &
+            job_count=$((job_count + 1))
+            # If we've launched the maximum number of concurrent jobs, wait for one to finish.
+            if [ "$job_count" -ge "$max_jobs" ]; then
+              wait -n
+              job_count=$((job_count - 1))
+            fi
           done
         done
       done
     done
   done
 done
+
+# Wait for all background jobs to finish.
+wait
