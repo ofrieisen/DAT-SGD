@@ -31,18 +31,19 @@ def set_seed(seed):
 
 ########################################################################################################################
 
-def get_device():
+def get_device(gpu_id=None):
     """
-    Returns the appropriate computing device (CPU, CUDA, or MPS) based on availability.
-
-    Returns:
-        torch.device: The available computing device.
+    Returns the computing device based on availability and an optional GPU id.
+    If CUDA is available and a gpu_id is provided, returns torch.device(f"cuda:{gpu_id}").
+    Otherwise, returns available device (e.g., "cuda" if no gpu_id specified, MPS, or CPU).
     """
     if torch.cuda.is_available():
-        return torch.device('cuda')
+        if gpu_id is not None:
+            return torch.device(f"cuda:{gpu_id}")
+        return torch.device("cuda")
     if torch.backends.mps.is_available():
-        return torch.device('mps')
-    return torch.device('cpu')
+        return torch.device("mps")
+    return torch.device("cpu")
 
 ########################################################################################################################
 

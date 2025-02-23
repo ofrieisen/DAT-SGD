@@ -17,7 +17,7 @@ SEED=42
 N_TRIALS=3
 
 
-# Ask user whether to log wandb MLMC usage
+# Ask user whether to log wandb
 while true; do
     read -p "Log wandb? (Y/N): " answer
     case $answer in
