@@ -4,7 +4,7 @@ DATASET="cifar10"
 MODEL="vgg11"
 
 N_WORKERS=(25)
-N_EPOCHS=500
+N_EPOCHS=1000
 TOPOLOGIES=("ring" "one-peer-exp")
 #OPTIMIZERS=("sgd" "anytime-sgd")
 OPTIMIZERS=("sgd")
