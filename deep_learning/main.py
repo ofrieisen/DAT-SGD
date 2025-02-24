@@ -46,7 +46,7 @@ def parse_arguments():
                         help='Batch size (per-worker) for training.')
     parser.add_argument('--momentum', type=float, default=0.9,
                         help='Momentum parameter.')
-    parser.add_argument('--weight_decay', type=float, default=0.0005,
+    parser.add_argument('--weight_decay', type=float, default=0.001,
                         help='L2 regularization coefficient.')
 
     parser.add_argument('--anytime_gamma', type=float, default=0.9,

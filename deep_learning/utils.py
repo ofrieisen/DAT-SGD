@@ -183,7 +183,7 @@ def get_balanced_class_assignments(num_workers, num_classes, classes_per_worker,
     Args:
         num_workers (int): Number of workers.
         num_classes (int): Total number of classes.
-        classes_per_worker (int): Number of classes per worker.
+        classes_per_worker (int/None): Number of classes per worker; if None - take equal to number of classes
         rng (np.random.RandomState instance): RNG for reproducing randomness.
 
     Returns:
@@ -194,6 +194,8 @@ def get_balanced_class_assignments(num_workers, num_classes, classes_per_worker,
     assignments = {worker: [] for worker in range(num_workers)}
     class_counts = [0] * num_classes
     # Target frequency per class.
+    if classes_per_worker is None:
+        classes_per_worker = num_classes
     target_class_freq = (num_workers * classes_per_worker) // num_classes
 
     for worker in range(num_workers):
