@@ -138,8 +138,9 @@ def main():
     logger = Logger(args)
 
     # Initialize trainer
-    consensus_model = get_model(args.model, num_channels=dataset.num_channels, num_classes=dataset.num_classes).to(device)  # used for evaluation
-    trainer = DecentralizedTrainer(consensus_model, workers, gossip_mixer, test_dataloader, dataset.criterion, logger, device)
+    # consensus_model = get_model(args.model, num_channels=dataset.num_channels, num_classes=dataset.num_classes).to(device)  # used for evaluation
+    # trainer = DecentralizedTrainer(consensus_model, workers, gossip_mixer, test_dataloader, dataset.criterion, logger, device)
+    trainer = DecentralizedTrainer(workers, gossip_mixer, test_dataloader, logger, device)
 
     # Create dir to store results
     if args.save_dir:
