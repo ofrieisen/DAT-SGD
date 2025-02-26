@@ -62,6 +62,8 @@ def parse_arguments():
                         help='Batch size for testing.')
     parser.add_argument('--eval_interval', type=int, default=5,
                         help='Evaluation frequency (in epochs).')
+    parser.add_argument('--verbose', action='store_true',
+                        help='Whether to print training progress (within epoch).')
 
     parser.add_argument('--seed', type=int, default=42,
                         help='Random seed for reproducibility.')
@@ -154,7 +156,7 @@ def main():
 
     # Train
     start_time = time.time()
-    trainer.train(num_epochs=args.num_epochs, eval_interval=args.eval_interval)
+    trainer.train(num_epochs=args.num_epochs, eval_interval=args.eval_interval, verbose=args.verbose)
     elapsed_time = str(datetime.timedelta(seconds=time.time() - start_time))
 
     # Print end of training message

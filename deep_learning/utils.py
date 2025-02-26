@@ -127,7 +127,7 @@ def split_by_classes(dataset, num_workers, classes_per_worker, seed):
     Args:
         dataset (torch.utils.data.Dataset): The input dataset to be split.
         num_workers (int): The number of subsets to generate.
-        classes_per_worker (int): Number of classes per worker.
+        classes_per_worker (int/None): Number of classes per worker; if None - take equal to number of classes.
         seed (int): Seed value for reproducibility of random operations.
 
     Returns:
@@ -139,7 +139,9 @@ def split_by_classes(dataset, num_workers, classes_per_worker, seed):
     num_classes = len(np.unique(targets))
 
     rng = np.random.RandomState(seed=seed)
-    # get worker-classes assignmnets
+    # get worker-classes assignments
+    if classes_per_worker is None:
+        classes_per_worker = num_classes
     worker_class_assignments, _ = get_balanced_class_assignments(num_workers, num_classes, classes_per_worker, rng)
 
     # Map each class to its sample indices.
@@ -183,7 +185,7 @@ def get_balanced_class_assignments(num_workers, num_classes, classes_per_worker,
     Args:
         num_workers (int): Number of workers.
         num_classes (int): Total number of classes.
-        classes_per_worker (int/None): Number of classes per worker; if None - take equal to number of classes
+        classes_per_worker (int): Number of classes per worker.
         rng (np.random.RandomState instance): RNG for reproducing randomness.
 
     Returns:
@@ -194,8 +196,6 @@ def get_balanced_class_assignments(num_workers, num_classes, classes_per_worker,
     assignments = {worker: [] for worker in range(num_workers)}
     class_counts = [0] * num_classes
     # Target frequency per class.
-    if classes_per_worker is None:
-        classes_per_worker = num_classes
     target_class_freq = (num_workers * classes_per_worker) // num_classes
 
     for worker in range(num_workers):

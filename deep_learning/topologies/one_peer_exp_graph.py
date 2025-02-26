@@ -56,6 +56,6 @@ class OnePeerExpGraph(Topology):
         Alternatively, you could recompute the matrices with a new randomization.
         """
         self.idx = (self.idx + 1) % len(self.matrices)
-        return self.get_mixing_matrix()
+        # return self.get_mixing_matrix()
 
 ########################################################################################################################

@@ -14,8 +14,9 @@ class DecentralizedTrainer:
         self.logger = logger
         self.device = device
 
-    def train(self, num_epochs, eval_interval):
-        print(f"Training over {num_epochs} epochs...")
+    def train(self, num_epochs, eval_interval, verbose=True):
+        if verbose:
+            print(f"Training over {num_epochs} epochs...")
 
         # Evaluate initial model
         test_loss, test_acc = self.evaluate()
@@ -30,12 +31,13 @@ class DecentralizedTrainer:
 
             # Determine the total number of batches per epoch (assuming uniformity).
             total_batches = min(len(worker.dataloader) for worker in self.workers)
-            # Inner progress bar for batches (in-place updating).
-            batch_pbar = tqdm(total=total_batches,
-                              desc=f"Epoch {epoch + 1}",
-                              dynamic_ncols=True,
-                              position=1,
-                              leave=False)
+            if verbose:
+                # Inner progress bar for batches (in-place updating).
+                batch_pbar = tqdm(total=total_batches,
+                                  desc=f"Epoch {epoch + 1}",
+                                  dynamic_ncols=True,
+                                  position=1,
+                                  leave=False)
 
             # Set all workers to train mode
             for worker in self.workers:
@@ -62,17 +64,19 @@ class DecentralizedTrainer:
 
                 # Update the inner progress bar with current batch metrics.
                 # Update inner progress bar with current batch count and metrics.
-                batch_pbar.set_description(f"Epoch {epoch + 1} [{batch_idx + 1}/{total_batches}]")
-                batch_pbar.set_postfix({
-                    "Batch Loss": f"{batch_loss:.4f}",
-                    "Batch Acc": f"{batch_correct_samples / batch_total_samples:.4f}"
-                })
-                batch_pbar.update(1)
+                if verbose:
+                    batch_pbar.set_description(f"Epoch {epoch + 1} [{batch_idx + 1}/{total_batches}]")
+                    batch_pbar.set_postfix({
+                        "Batch Loss": f"{batch_loss:.4f}",
+                        "Batch Acc": f"{batch_correct_samples / batch_total_samples:.4f}"
+                    })
+                    batch_pbar.update(1)
 
                 # Perform gossip: mix model parameters across workers.
                 self.gossip_mixer.gossip_update(self.workers)
 
-            batch_pbar.close()
+            if verbose:
+                batch_pbar.close()
             # End of epoch: average metrics over all batches.
             train_loss = epoch_loss / total_batches
             train_acc = epoch_correct_samples / epoch_total_samples
@@ -82,6 +86,14 @@ class DecentralizedTrainer:
             if (epoch + 1) % eval_interval == 0:
                 test_loss, test_acc = self.evaluate()
                 epoch_stats.update({'test_loss': test_loss, 'test_acc': 100 * test_acc})
+
+            # Get the current learning rate from the first worker.
+            # If a scheduler is available, we use get_last_lr() from it, otherwise fall back to the optimizer.
+            if hasattr(self.workers[0], 'scheduler') and self.workers[0].scheduler is not None:
+                current_lr = self.workers[0].scheduler.get_last_lr()[0]
+            else:
+                current_lr = self.workers[0].optimizer.param_groups[0]['lr']
+            epoch_stats.update({'lr': current_lr})
 
             self.logger.update(epoch+1, **epoch_stats)
 
