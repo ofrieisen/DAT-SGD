@@ -14,8 +14,8 @@ CLASSES_PER_WORKER=(2 4 10)
 #DIRICHLET_ALPHAS=(10 0.1)
 
 EVAL_INTERVAL=5
-SEED=42
-N_TRIALS=3
+SEED=45
+N_TRIALS=2
 
 # Define available GPU ids (for instance, if you have 8 GPUs)
 AVAILABLE_GPUS=(0 1 2 3 4 5 6 7)

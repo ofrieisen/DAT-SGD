@@ -128,6 +128,7 @@ class Logger:
             "learning_rate": args.learning_rate,
             "batch_size": args.batch_size,
             "momentum": args.momentum,
+            "weight_decay": args.weight_decay
         }
         if hasattr(args, 'anytime_gamma') and args.optimizer == 'anytime-sgd':
             config["anytime_gamma"] = args.anytime_gamma
