@@ -52,7 +52,7 @@ class AnytimeSGD(Optimizer):
                 state = self.state[p]
                 if 'w' not in state:
                     # Initialize underlying weight w as a clone of the query p.
-                    state['w'] = p.data.clone().detach()
+                    state['w'] = p.data.detach().clone()
                     # Optionally, if momentum is used, initialize the momentum buffer.
                     if momentum > 0:
                         state['momentum_buffer'] = torch.zeros_like(p.data)

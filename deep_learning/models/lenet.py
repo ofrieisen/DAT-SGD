@@ -17,11 +17,11 @@ class LeNet(nn.Module):
 
     def forward(self, x):
         out = F.relu(self.conv1(x))
+        out = F.max_pool2d(out, 2)
         out = self.gn1(out)
-        out = F.max_pool2d(out, 2)
         out = F.relu(self.conv2(out))
-        out = self.gn2(out)
         out = F.max_pool2d(out, 2)
+        out = self.gn2(out)
         out = out.view(out.size(0), -1)
         out = F.relu(self.fc1(out))
         out = F.relu(self.fc2(out))

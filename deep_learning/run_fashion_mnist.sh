@@ -68,7 +68,7 @@ for classes_per_worker in "${CLASSES_PER_WORKER[@]}"; do
                            --num_workers "$n_worker" --topology "$topology" --optimizer "$optimizer" \
                            --learning_rate "$lr" --batch_size "$BATCH_SIZE" --momentum "$MOMENTUM" \
                            --classes_per_worker "$classes_per_worker" --seed "$current_seed" --gpu_id "$gpu_id" $WANDB_FLAG \
-                           --experiment_name Decentralized-FashionMNIST-LeNet --eval_interval $EVAL_INTERVAL &
+                           --experiment_name Decentralized-FashionMNIST-LeNet-gn-after-maxpool --eval_interval $EVAL_INTERVAL &
 
             # Wait if the number of concurrent background jobs reaches max_jobs.
             wait_for_slot
