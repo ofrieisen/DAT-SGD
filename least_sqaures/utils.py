@@ -1,6 +1,7 @@
 
 import numpy as np
 import networkx as nx
+import math
 
 ########################################################################################################################
 
@@ -59,6 +60,25 @@ def create_mixing_matrix(topology, n_nodes, **kwargs):
         A = nx.adjacency_matrix(G).toarray().astype(np.float64)
         # Get mixing matrix with Metropolis-Hastings weights
         P = metropolis_hastings_weights(A)
+        return P
+ 
+    elif topology == 'exp':
+        # Create exponential graph topology communication matrix
+        n_neighbors = int(math.log2(n_nodes-1))
+        P = np.zeros((n_nodes, n_nodes))
+        
+        # Normalize factor
+        norm_factor = 1 / (math.ceil(math.log2(n_nodes)) + 1)
+        
+        for i in range(n_nodes):
+            # Self-connection weight
+            P[i, i] = norm_factor
+            
+            # Connections to exponential neighbors
+            for j in range(n_neighbors+1):
+                neighbor_idx = (i + 2**j) % n_nodes
+                P[i, neighbor_idx] = norm_factor
+        
         return P
 
     else:
@@ -150,7 +170,7 @@ def is_doubly_stochastic(P, tol=1e-8):
 
 if __name__ == '__main__':
     n_nodes = 25
-    topologies = ['ring', 'torus', 'er', 'centralized']
+    topologies = ['ring', 'torus', 'er', 'exp', 'centralized']
 
     for topology in topologies:
         print(f'Topology {topology}')

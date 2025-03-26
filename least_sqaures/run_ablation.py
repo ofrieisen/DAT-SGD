@@ -95,6 +95,7 @@ def run_ablation(method, params, output_folder=None):
                 if sigma not in results[n_nodes][topology]:
                     results[n_nodes][topology][sigma] = {}
                 for zeta in zeta_values:
+
                     results[n_nodes][topology][sigma][zeta] = {}
 
                     # Create one problem instance for this (sigma, zeta) combination.
@@ -158,8 +159,8 @@ if __name__ == '__main__':
     parser.add_argument('--num_nodes_grid', type=int, nargs='+', default=[9, 25, 100], help='List of number of nodes')
     parser.add_argument('--eta_grid', type=float, nargs='+', default=[0.1, 0.05, 0.01, 0.005, 0.001, 0.0005, 0.0001],
                         help='Candidate learning rates')
-    parser.add_argument('--sigma_values', type=float, nargs='+', default=[0, 1, np.sqrt(10)], help='List of sigma values')
-    parser.add_argument('--zeta_values', type=float, nargs='+', default=[0, 1, np.sqrt(10)], help='List of zeta values')
+    parser.add_argument('--sigma_values', type=float, nargs='+', default= [1, np.sqrt(10)], help='List of sigma values')
+    parser.add_argument('--zeta_values', type=float, nargs='+', default=[1, np.sqrt(10)], help='List of zeta values')
     parser.add_argument('--topologies', type=str, nargs='+', default=['ring', 'torus', 'er', 'centralized'], help='List of topologies')
     parser.add_argument('--num_trials', type=int, default=5, help='Number of trials per configuration')
     parser.add_argument('--use_gt', action='store_true', help='Use gradient tracking')
