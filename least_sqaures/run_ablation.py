@@ -60,7 +60,6 @@ def run_ablation(method, params, output_folder=None):
     averaging = params.get("averaging", "running")
     gamma = params.get("gamma", 0.9)
 
-
     # Save results in a hierarchical folder.
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     if output_folder is None:
